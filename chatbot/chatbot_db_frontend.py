@@ -1,6 +1,6 @@
 import streamlit as st
 from chatbot_db_backend import chatbot,retrieve_all_threads
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage,AIMessage
 import uuid
 
 # ***Utility functions for managing chat sessions and threads***
@@ -91,12 +91,28 @@ if user_input:
         'run_name':"chat_turn"
     }
 
+    # with st.chat_message("assistant"):
+    #     ai_message=st.write_stream(
+    #         message_chunk for message_chunk,metadata in chatbot.stream(
+    #             {'messages':[HumanMessage(content=user_input)]},
+    #             config=CONFIG,
+    #             stream_mode='messages'
+    #         )
+    #     )
+
+    # with tool integration , the output we received had both tool and ai message, 
+    # but we want to display only ai message in the chat window. 
+    # So we will filter out the tool messages and display only ai messages in the chat window.
     with st.chat_message("assistant"):
-        ai_message=st.write_stream(
-            message_chunk for message_chunk,metadata in chatbot.stream(
-                {'messages':[HumanMessage(content=user_input)]},
-                config=CONFIG,
-                stream_mode='messages'
-            )
-        )
+            def ai_only_stream():
+                for message_chunk,metadata in chatbot.stream(
+                    {'messages':[HumanMessage(content=user_input)]},
+                    config=CONFIG,
+                    stream_mode='messages'
+                ):
+                    if isinstance(message_chunk, AIMessage):
+                        #stream returns generator object which can be accessed using yield keyword in python
+                        yield message_chunk.content
+                        
+            ai_message = st.write_stream(ai_only_stream())       
     st.session_state['message_history'].append({"role": "assistant", "content": ai_message})
